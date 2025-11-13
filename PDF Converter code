@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Text to PDF Converter</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --bg: #0f1220;
+      --panel: rgba(255,255,255,0.05);
+      --accent: #7c9cff;
+      --accent2: #4de0b1;
+      --text: #e7ebff;
+      --muted: #a6b0d4;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; font-family: "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top left, #182043, #0f1220);
+      color: var(--text);
+      display: flex; justify-content: center; align-items: center;
+      min-height: 100vh; padding: 20px;
+    }
+    .container {
+      width: min(800px, 95%);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      border-radius: 16px;
+      padding: 24px;
+      box-shadow: 0 8px 30px rgba(124,156,255,0.2);
+      animation: fadeIn 0.6s ease;
+    }
+    @keyframes fadeIn { from {opacity:0; transform:translateY(20px);} to {opacity:1; transform:translateY(0);} }
+    h1 {
+      text-align: center; margin-bottom: 10px;
+      background: linear-gradient(90deg, var(--accent), var(--accent2));
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    textarea, input, select {
+      width: 100%; padding: 10px; margin: 8px 0;
+      border-radius: 10px; border: 1px solid rgba(124,156,255,0.3);
+      background: #0f1429; color: var(--text); font-size: 0.95rem;
+    }
+    textarea { min-height: 200px; resize: vertical; }
+    .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    button {
+      width: 100%; padding: 12px; margin-top: 12px;
+      border: none; border-radius: 10px; font-weight: bold;
+      cursor: pointer; transition: 0.3s;
+    }
+    .btn-primary {
+      background: linear-gradient(135deg, var(--accent), var(--accent2));
+      color: #081020; box-shadow: 0 6px 20px rgba(124,156,255,0.25);
+    }
+    .btn-primary:hover { transform: scale(1.02); }
+    .hint { text-align: center; font-size: 0.85rem; color: var(--muted); margin-top: 8px; }
+    .error { color: #ff6b6b; font-size: 0.9rem; margin-top: 6px; display: none; }
+    @media(max-width:600px){ .controls{grid-template-columns:1fr;} }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>Text to PDF Converter</h1>
+    <input type="text" id="filename" placeholder="Filename (without .pdf)" />
+    <textarea id="textInput" placeholder="Type or paste your text here..."></textarea>
+    <input type="file" id="fileInput" accept=".txt" />
+    <div class="controls">
+      <div>
+        <label>Font Size</label>
+        <input type="number" id="fontSize" value="12" min="8" max="36" />
+      </div>
+      <div>
+        <label>Page Size</label>
+        <select id="pageSize">
+          <option value="a4">A4</option>
+          <option value="letter">Letter</option>
+          <option value="legal">Legal</option>
+        </select>
+      </div>
+      <div>
+        <label>Left Margin (mm)</label>
+        <input type="number" id="marginL" value="15" min="5" max="40" />
+      </div>
+      <div>
+        <label>Top Margin (mm)</label>
+        <input type="number" id="marginT" value="20" min="5" max="40" />
+      </div>
+    </div>
+    <button class="btn-primary" id="convertBtn">Convert to PDF</button>
+    <div class="error" id="errorBox"></div>
+    <div class="hint">All processing happens locally in your browser ✨</div>
+  </div>
+
+<script>
+  const { jsPDF } = window.jspdf;
+  const textArea = document.getElementById("textInput");
+  const fileInput = document.getElementById("fileInput");
+  const errorBox = document.getElementById("errorBox");
+
+  // Load file into textarea
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    if (file && file.name.toLowerCase().endsWith(".txt")) {
+      const text = await file.text();
+      textArea.value = text;
+      if (!document.getElementById("filename").value) {
+        document.getElementById("filename").value = file.name.replace(/\.txt$/i, "");
+      }
+    } else {
+      showError("Only .txt files are supported.");
+    }
+  });
+
+  function showError(msg) {
+    errorBox.textContent = msg;
+    errorBox.style.display = "block";
+    setTimeout(() => errorBox.style.display = "none", 3000);
+  }
+
+  document.getElementById("convertBtn").addEventListener("click", () => {
+    const text = textArea.value.trim();
+    if (!text) return showError("Please enter or upload text first.");
+
+    const filename = document.getElementById("filename").value.trim() || "document";
+    const fontSize = parseInt(document.getElementById("fontSize").value) || 12;
+    const pageSize = document.getElementById("pageSize").value;
+    const marginL = parseInt(document.getElementById("marginL").value) || 15;
+    const marginT = parseInt(document.getElementById("marginT").value) || 20;
+
+    const pdf = new jsPDF({ unit: "mm", format: pageSize });
+    pdf.setFont("helvetica", "normal");
+    pdf.setFontSize(fontSize);
+
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const usableWidth = pdf.internal.pageSize.getWidth() - marginL*2;
+    const lineHeight = fontSize * 0.35 + 2;
+
+    let y = marginT;
+    const lines = pdf.splitTextToSize(text, usableWidth);
+
+    lines.forEach(line => {
+      if (y + lineHeight > pageHeight - marginT) {
+        pdf.addPage();
+        y = marginT;
+      }
+      pdf.text(line, marginL, y);
+      y += lineHeight;
+    });
+
+    pdf.save(filename + ".pdf");
+  });
+</script>
+</body>
+</html>
